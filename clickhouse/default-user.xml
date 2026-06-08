@@ -2,10 +2,11 @@
   <!-- Docs: <https://clickhouse.com/docs/operations/settings/settings_users/> -->
   <users>
     <default>
-      <!-- User default is available only locally -->
+      <!-- User default is available from host-local Docker port forwarding only. -->
       <networks>
         <ip>::1</ip>
         <ip>127.0.0.1</ip>
+        <ip>172.16.0.0/12</ip>
       </networks>
     </default>
   </users>

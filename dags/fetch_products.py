@@ -1,13 +1,13 @@
 from datetime import datetime, timedelta
-
+import pandas as pd
 from airflow.hooks.base import BaseHook
 from airflow.sdk import DAG, task
 
 
 MYSQL_CONN_ID = "mysql-connection"
-CLICKHOUSE_CONN_ID = "clickhouse_default"
-CLICKHOUSE_TABLE = "products"
-
+CLICKHOUSE_CONN_ID = "clickhouse-connection"
+CLICKHOUSE_TABLE = "raw_products"
+DEFAULT_DATE = datetime(1970, 1, 1)
 
 with DAG(
     "fetch_products",
@@ -29,7 +29,7 @@ with DAG(
         hook = MySqlHook(mysql_conn_id=MYSQL_CONN_ID)
         query = """
             SELECT *
-            FROM products
+            FROM xerp.products
             WHERE DATE(updated_at) = CURDATE() - INTERVAL 1 DAY
         """
 
@@ -47,11 +47,15 @@ with DAG(
 
     @task
     def transform_products(products: list[dict]) -> list[dict]:
-        return products
+        products_df = pd.DataFrame(products)
+        products_df["thumbnail"] = products_df["thumbnail"].fillna("")
+        products_df["deleted_at"] = products_df["deleted_at"].fillna(DEFAULT_DATE)
+            
+        return products_df
 
     @task
-    def insert_into_clickhouse(products: list[dict]) -> None:
-        if not products:
+    def insert_into_clickhouse(products: pd.DataFrame) -> None:
+        if products.empty:
             print("No products to insert into ClickHouse")
             return
 
@@ -66,8 +70,8 @@ with DAG(
             database=clickhouse_conn.schema or "default",
         )
 
-        columns = list(products[0].keys())
-        values = [[product[column] for column in columns] for product in products]
+        columns = list(products.columns)
+        values = [row.tolist() for _, row in products.iterrows()]
 
         client.insert(CLICKHOUSE_TABLE, values, column_names=columns)
 
