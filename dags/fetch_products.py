@@ -24,6 +24,7 @@ with DAG(
 ) as dag:
     @task
     def fetch_products() -> list[dict]:
+        # pyrefly: ignore [missing-import]
         from airflow.providers.mysql.hooks.mysql import MySqlHook
 
         hook = MySqlHook(mysql_conn_id=MYSQL_CONN_ID)
@@ -43,10 +44,18 @@ with DAG(
         cursor.close()
         connection.close()
 
+        if not rows:
+            print("No products found for the previous day")
+            return []
+
         return [dict(zip(columns, row)) for row in rows]
 
     @task
-    def transform_products(products: list[dict]) -> list[dict]:
+    def transform_products(products: list[dict]) -> pd.DataFrame:
+        if not products:
+            print("No products to transform")
+            return pd.DataFrame()
+        
         products_df = pd.DataFrame(products)
         products_df["thumbnail"] = products_df["thumbnail"].fillna("")
         products_df["deleted_at"] = products_df["deleted_at"].fillna(DEFAULT_DATE)
@@ -59,6 +68,7 @@ with DAG(
             print("No products to insert into ClickHouse")
             return
 
+        # pyrefly: ignore [missing-import]
         import clickhouse_connect
 
         clickhouse_conn = BaseHook.get_connection(CLICKHOUSE_CONN_ID)

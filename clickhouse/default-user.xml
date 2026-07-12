@@ -3,11 +3,13 @@
   <users>
     <default>
       <!-- User default is available from host-local Docker port forwarding only. -->
+      <password remove="1"/>
       <networks>
         <ip>::1</ip>
         <ip>127.0.0.1</ip>
         <ip>172.16.0.0/12</ip>
       </networks>
+      <password_sha256_hex>96cae35ce8a9b0244178bf28e4966c2ce1b8385723a96a6b838858cdd6ca0a1e</password_sha256_hex>
     </default>
   </users>
 </clickhouse>
