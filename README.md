@@ -12,12 +12,13 @@ The ETL process runs daily on a schedule using a modular DAG layout in Apache Ai
 
 ```mermaid
 graph LR
-    subgraph Source ["Source"]
+    subgraph Source ["Sources"]
         MySQL[(MySQL ERP)]
+        MinIO[(MinIO / S3)]
     end
 
     subgraph Orchestrator ["Orchestrator (Apache Airflow)"]
-        Fetch[Extract: Fetch daily changes] --> Transform[Transform: Map & Clean with Pandas]
+        Fetch[Extract: Fetch changes / files] --> Transform[Transform: Map & Clean with Pandas]
         Transform --> Load[Load: Bulk Insert]
     end
 
@@ -26,11 +27,12 @@ graph LR
     end
 
     MySQL --> Fetch
+    MinIO --> Fetch
     Load --> ClickHouse
 ```
 
-1. **Extract**: Airflow tasks execute daily incremental queries against the MySQL source database using `MySqlHook`, targeting records updated on the previous day (`CURDATE() - INTERVAL 1 DAY`).
-2. **Transform**: Extracted data is structured into a `pandas.DataFrame` where missing fields are handled (e.g. converting `NaN` to fallback values/dates) and schema mappings (like integer-to-string Enum expansions) are applied.
+1. **Extract**: Airflow tasks execute daily incremental queries against the MySQL source database using `MySqlHook`, or fetch raw CSV files from local MinIO S3 storage using `S3Hook`.
+2. **Transform**: Extracted database rows or CSV contents are structured into a `pandas.DataFrame` where missing fields are handled (e.g. converting `NaN` to fallback values/dates) and schema mappings (like integer-to-string Enum expansions) are applied.
 3. **Load**: The cleaned dataset is loaded into ClickHouse using the native `clickhouse-connect` HTTP client for high-performance bulk inserts.
 
 ---
@@ -38,7 +40,7 @@ graph LR
 ## 🛠️ Technology Stack
 
 - **Orchestration**: [Apache Airflow 3.1.8](https://airflow.apache.org/) (configured with `CeleryExecutor`, PostgreSQL metadata database, and Redis broker).
-- **Source Database**: MySQL (configured via the connection ID `mysql-connection`).
+- **Source Database / Storage**: MySQL (configured via the connection ID `mysql-connection`) and MinIO / S3 (configured via the connection ID `s3-connection`).
 - **Target Database**: [ClickHouse Server](https://clickhouse.com/) (configured via the connection ID `clickhouse-connection`).
 - **ETL Libraries**: `pandas` for transformations and `clickhouse-connect` for loading data.
 - **Infrastructure**: Containerized using Docker and Docker Compose.
@@ -110,3 +112,7 @@ To run the pipelines successfully, configure the following connections in the Ai
    - **Port**: `8123`
    - **Login**: `default`
    - **Password**: (As set in `clickhouse/default-user.xml`)
+
+3. **S3/MinIO Connection (`s3-connection`)**:
+   - **Connection Type**: `Amazon Web Services`
+   - **Extra**: `{"endpoint_url": "http://host.docker.internal:9001", "aws_access_key_id": "herd", "aws_secret_access_key": "secretkey", "region_name": "us-east-1"}`
