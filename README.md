@@ -12,16 +12,16 @@ The ETL process runs daily on a schedule using a modular DAG layout in Apache Ai
 
 ```mermaid
 graph LR
-    subgraph Source
+    subgraph Source ["Source"]
         MySQL[(MySQL ERP)]
     end
 
-    subgraph Orchestrator (Apache Airflow)
+    subgraph Orchestrator ["Orchestrator (Apache Airflow)"]
         Fetch[Extract: Fetch daily changes] --> Transform[Transform: Map & Clean with Pandas]
         Transform --> Load[Load: Bulk Insert]
     end
 
-    subgraph Target
+    subgraph Target ["Target"]
         ClickHouse[(ClickHouse Data Warehouse)]
     end
 
